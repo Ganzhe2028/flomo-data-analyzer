@@ -75,6 +75,28 @@ const FlomoDashboard = (() => {
       metricCard("解决问题", data.solvedCount, "个"),
       metricCardWithChange("密度变化率", data.densityChange, "%"),
     ].join("");
+
+    // Render growth MEMO excerpts
+    const excEl = document.getElementById("growthExcerpts");
+    if (!excEl) return;
+    if (!data.excerpts || data.excerpts.length === 0) {
+      excEl.innerHTML = "";
+      return;
+    }
+    excEl.innerHTML = `
+      <div class="growth-excerpts-header">🌱 触发成长信号的 MEMO</div>
+      ${data.excerpts
+        .map(
+          (e) => `
+        <div class="growth-excerpt-item">
+          <span class="growth-excerpt-date">${esc(e.date)}</span>
+          <span class="growth-excerpt-text">${esc(e.snippet)}</span>
+          <span class="growth-excerpt-kw">${esc(e.keyword)}</span>
+        </div>
+      `,
+        )
+        .join("")}
+    `;
   }
 
   // ============================
@@ -90,9 +112,9 @@ const FlomoDashboard = (() => {
     tbody.innerHTML = keywords
       .map(
         (k) => `
-            <tr>
+            <tr class="${k.isWhitelist ? "whitelist-row" : ""}">
                 <td style="color:var(--text-muted)">${k.rank}</td>
-                <td style="font-weight:500">${esc(k.word)}</td>
+                <td style="font-weight:500">${k.isWhitelist ? '<span class="whitelist-star">⭐</span>' : ""}${esc(k.word)}</td>
                 <td>${k.freq}</td>
                 <td>${k.prevFreq || "—"}</td>
                 <td>${k.prevFreq > 0 ? changeBadge(k.change) : '<span class="change-badge" style="color:var(--green)">新</span>'}</td>
@@ -234,18 +256,25 @@ const FlomoDashboard = (() => {
   // ============================
   // Module 10: Anomaly
   // ============================
-  function renderAnomaly(anomalies) {
+  function renderAnomaly(anomalyData) {
     const el = document.getElementById("anomalyContent");
 
-    if (anomalies.length === 0) {
-      el.innerHTML = '<div class="no-anomaly">✅ 本月无异常增长主题</div>';
+    // Handle new { surges, disappeared } format
+    const surges = anomalyData.surges || [];
+    const disappeared = anomalyData.disappeared || [];
+
+    if (surges.length === 0 && disappeared.length === 0) {
+      el.innerHTML = '<div class="no-anomaly">✅ 本月无异常主题变动</div>';
       return;
     }
 
-    el.innerHTML = anomalies
+    let html = "";
+
+    // Surge anomalies (amber)
+    html += surges
       .map(
         (a) => `
-            <div class="anomaly-card">
+            <div class="anomaly-card anomaly-surge">
                 <div class="anomaly-badge">⚠️ 主题异常增长</div>
                 <div style="font-weight:600;font-size:1rem;margin-bottom:var(--sp-2)">
                     <span class="tag-name">${esc(a.tag)}</span>
@@ -272,6 +301,40 @@ const FlomoDashboard = (() => {
         `,
       )
       .join("");
+
+    // Disappeared anomalies (purple)
+    html += disappeared
+      .map(
+        (a) => `
+            <div class="anomaly-card anomaly-disappeared">
+                <div class="anomaly-badge anomaly-badge--disappeared">📉 主题消失</div>
+                <div style="font-weight:600;font-size:1rem;margin-bottom:var(--sp-2)">
+                    <span class="tag-name">${esc(a.tag)}</span>
+                </div>
+                <div class="anomaly-details">
+                    <div class="anomaly-detail">
+                        <div class="label">上月权重</div>
+                        <div class="value">${a.prevWeight}%</div>
+                    </div>
+                    <div class="anomaly-detail">
+                        <div class="label">上月出现</div>
+                        <div class="value">${a.prevCount} 次</div>
+                    </div>
+                    <div class="anomaly-detail">
+                        <div class="label">最后出现</div>
+                        <div class="value">${a.lastSeen}</div>
+                    </div>
+                    <div class="anomaly-detail">
+                        <div class="label">本月出现</div>
+                        <div class="value" style="color:var(--purple)">0 次</div>
+                    </div>
+                </div>
+            </div>
+        `,
+      )
+      .join("");
+
+    el.innerHTML = html;
   }
 
   // ============================

@@ -194,13 +194,41 @@
             <span class="module-num">三</span>成长信号统计表
           </h2>
           <div id="growthMetrics" class="metrics-grid metrics-grid--sm"></div>
+          <div id="growthExcerpts" class="growth-excerpts"></div>
         </section>
 
         <!-- Module 4: Keywords -->
         <section class="module" id="mod-keywords">
           <h2 class="module-title">
             <span class="module-num">四</span>全域关键词频率表
+            <button id="toggleWhitelist" class="whitelist-toggle-btn">
+              ⭐ 管理白名单
+            </button>
           </h2>
+          <div id="whitelistPanel" class="whitelist-panel hidden">
+            <div class="whitelist-input-row">
+              <textarea
+                id="whitelistInput"
+                class="whitelist-textarea"
+                placeholder="输入自定义关键词，用逗号或换行分隔&#10;例如：项目名, 人名, 专有名词"
+              ></textarea>
+              <div class="whitelist-actions">
+                <button
+                  id="saveWhitelist"
+                  class="whitelist-btn whitelist-btn--save"
+                >
+                  保存
+                </button>
+                <button
+                  id="clearWhitelist"
+                  class="whitelist-btn whitelist-btn--clear"
+                >
+                  清空
+                </button>
+              </div>
+            </div>
+            <div id="whitelistTags" class="whitelist-tags"></div>
+          </div>
           <div class="table-wrap">
             <table id="keywordTable" class="data-table">
               <thead>

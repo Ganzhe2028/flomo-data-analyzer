@@ -10,6 +10,7 @@
   const DB_VERSION = 1;
   const STORE_NAME = "archives";
   const LOCAL_STORAGE_KEY = "flomo-review-archives-v1";
+  const WHITELIST_STORAGE_KEY = "flomo-keyword-whitelist";
 
   // --- Runtime state ---
   let parsedData = null; // Current dataset shown in dashboard
@@ -58,6 +59,7 @@
     initMacroNav();
     initHistoryActions();
     initExportActions();
+    initWhitelist();
     await initStorageMode();
     await refreshFromStorage();
   }
@@ -247,8 +249,9 @@
     prevMonthBtn.style.opacity = prevMonthBtn.disabled ? 0.3 : 1;
     nextMonthBtn.style.opacity = nextMonthBtn.disabled ? 0.3 : 1;
 
-    // Run analysis
-    const results = FlomoAnalyzer.analyze(parsedData.memos, month);
+    // Run analysis (pass whitelist for keyword module)
+    const whitelist = getWhitelist();
+    const results = FlomoAnalyzer.analyze(parsedData.memos, month, whitelist);
     currentMonthResults = results;
 
     // Render
@@ -256,6 +259,84 @@
 
     // Scroll to top
     window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  // ============================
+  // Keyword Whitelist
+  // ============================
+  function getWhitelist() {
+    try {
+      const raw = localStorage.getItem(WHITELIST_STORAGE_KEY);
+      if (!raw) return [];
+      return JSON.parse(raw).filter((w) => w && w.trim());
+    } catch {
+      return [];
+    }
+  }
+
+  function setWhitelist(words) {
+    const cleaned = words.map((w) => w.trim()).filter((w) => w.length > 0);
+    localStorage.setItem(WHITELIST_STORAGE_KEY, JSON.stringify(cleaned));
+    return cleaned;
+  }
+
+  function initWhitelist() {
+    const toggleBtn = document.getElementById("toggleWhitelist");
+    const panel = document.getElementById("whitelistPanel");
+    const textarea = document.getElementById("whitelistInput");
+    const saveBtn = document.getElementById("saveWhitelist");
+    const clearBtn = document.getElementById("clearWhitelist");
+    const tagsEl = document.getElementById("whitelistTags");
+
+    if (!toggleBtn || !panel) return;
+
+    // Toggle panel
+    toggleBtn.addEventListener("click", () => {
+      panel.classList.toggle("hidden");
+    });
+
+    // Load existing whitelist
+    const existing = getWhitelist();
+    if (existing.length > 0) {
+      textarea.value = existing.join("\n");
+      renderWhitelistTags(tagsEl, existing);
+    }
+
+    // Save
+    saveBtn.addEventListener("click", () => {
+      const raw = textarea.value;
+      const words = raw
+        .split(/[,\n、，]+/)
+        .map((w) => w.trim())
+        .filter((w) => w.length > 0);
+      const saved = setWhitelist(words);
+      renderWhitelistTags(tagsEl, saved);
+      // Re-render the current month with new whitelist
+      if (parsedData && currentViewMode === "month") {
+        renderCurrentMonth();
+      }
+    });
+
+    // Clear
+    clearBtn.addEventListener("click", () => {
+      textarea.value = "";
+      setWhitelist([]);
+      renderWhitelistTags(tagsEl, []);
+      if (parsedData && currentViewMode === "month") {
+        renderCurrentMonth();
+      }
+    });
+  }
+
+  function renderWhitelistTags(el, words) {
+    if (!el) return;
+    if (words.length === 0) {
+      el.innerHTML = "";
+      return;
+    }
+    el.innerHTML = words
+      .map((w) => `<span class="whitelist-tag">${escapeHtml(w)}</span>`)
+      .join("");
   }
 
   // ============================

@@ -1063,6 +1063,214 @@ h4 {
   border: 1px solid var(--border);
 }
 
+/* Anomaly type variants */
+.anomaly-card.anomaly-surge {
+  border: 1px solid rgba(245, 158, 11, 0.2);
+  border-left: 4px solid var(--amber);
+}
+
+.anomaly-card.anomaly-disappeared {
+  border: 1px solid rgba(168, 85, 247, 0.2);
+  border-left: 4px solid var(--purple);
+}
+
+.anomaly-badge--disappeared {
+  color: var(--purple) !important;
+  background: var(--purple-glow) !important;
+}
+
+/* ======================================================
+   Growth Signal Excerpts
+   ====================================================== */
+.growth-excerpts {
+  margin-top: var(--sp-4);
+}
+
+.growth-excerpts-header {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: var(--sp-3);
+}
+
+.growth-excerpt-item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--green);
+  border-radius: var(--r-md);
+  margin-bottom: var(--sp-2);
+  transition: all var(--dur-fast) var(--ease);
+}
+
+.growth-excerpt-item:hover {
+  border-color: var(--border-accent);
+  background: var(--bg-card-hover);
+}
+
+.growth-excerpt-date {
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  min-width: 80px;
+}
+
+.growth-excerpt-text {
+  flex: 1;
+  font-size: 0.82rem;
+  color: var(--text-primary);
+  line-height: 1.5;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.growth-excerpt-kw {
+  flex-shrink: 0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--green);
+  background: var(--green-glow);
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+
+/* ======================================================
+   Keyword Whitelist Panel
+   ====================================================== */
+.whitelist-toggle-btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 500;
+  padding: 4px 12px;
+  border-radius: var(--r-full);
+  cursor: pointer;
+  transition: all var(--dur-fast) var(--ease);
+  margin-left: auto;
+}
+
+.whitelist-toggle-btn:hover {
+  border-color: var(--border-accent);
+  color: var(--accent-light);
+  background: var(--accent-glow);
+}
+
+.whitelist-panel {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  padding: var(--sp-4) var(--sp-5);
+  margin-bottom: var(--sp-4);
+  animation: slide-up 0.3s var(--ease) both;
+}
+
+.whitelist-panel.hidden {
+  display: none;
+}
+
+.whitelist-input-row {
+  display: flex;
+  gap: var(--sp-3);
+  align-items: flex-start;
+}
+
+.whitelist-textarea {
+  flex: 1;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.82rem;
+  padding: var(--sp-3);
+  min-height: 60px;
+  resize: vertical;
+  outline: none;
+  transition: border-color var(--dur-fast) var(--ease);
+}
+
+.whitelist-textarea:focus {
+  border-color: var(--accent);
+}
+
+.whitelist-textarea::placeholder {
+  color: var(--text-muted);
+}
+
+.whitelist-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.whitelist-btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 500;
+  padding: 6px 14px;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  transition: all var(--dur-fast) var(--ease);
+  white-space: nowrap;
+}
+
+.whitelist-btn--save {
+  background: linear-gradient(135deg, var(--accent), var(--accent-light));
+  color: #fff;
+  border-color: transparent;
+}
+
+.whitelist-btn--save:hover {
+  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.35);
+}
+
+.whitelist-btn--clear:hover {
+  border-color: var(--red);
+  color: var(--red);
+}
+
+.whitelist-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+}
+
+.whitelist-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  background: var(--accent-glow);
+  color: var(--accent-light);
+  font-size: 0.78rem;
+  font-weight: 500;
+  padding: 3px 10px;
+  border-radius: var(--r-full);
+  border: 1px solid rgba(99, 102, 241, 0.2);
+}
+
+/* Whitelist row highlight in keyword table */
+.whitelist-row td {
+  background: rgba(99, 102, 241, 0.04);
+}
+
+.whitelist-star {
+  margin-right: 4px;
+  font-size: 0.72rem;
+}
+
 /* ======================================================
    View Mode Tabs
    ====================================================== */

@@ -237,7 +237,7 @@ const FlomoAnalyzer = (() => {
   /**
    * Run all 10 modules for a given month.
    */
-  function analyze(allMemos, targetMonth) {
+  function analyze(allMemos, targetMonth, whitelist) {
     const currentMemos = FlomoParser.filterByMonth(allMemos, targetMonth);
 
     // Compute prev month & same month last year
@@ -253,7 +253,7 @@ const FlomoAnalyzer = (() => {
       core: analyzeCore(currentMemos, targetMonth),
       topics: analyzeTopics(currentMemos, prevMemos, lastYearMemos),
       growth: analyzeGrowth(currentMemos, prevMemos),
-      keywords: analyzeKeywords(currentMemos, prevMemos),
+      keywords: analyzeKeywords(currentMemos, prevMemos, whitelist),
       todos: analyzeTodos(currentMemos),
       attention: analyzeAttention(currentMemos, prevMemos),
       action: analyzeAction(currentMemos),
@@ -400,40 +400,91 @@ const FlomoAnalyzer = (() => {
         ? (((density - prevDensity) / prevDensity) * 100).toFixed(0)
         : 0;
 
+    // Extract top 5 MEMO excerpts containing growth keywords
+    const excerpts = [];
+    for (const m of current) {
+      const text = m.textContent.toLowerCase();
+      const matchedKw = GROWTH_KEYWORDS.find((kw) =>
+        text.includes(kw.toLowerCase()),
+      );
+      if (matchedKw) {
+        const snippet =
+          m.cleanText.length > 60
+            ? m.cleanText.slice(0, 60) + "…"
+            : m.cleanText;
+        excerpts.push({
+          date: m.dateStr,
+          snippet,
+          keyword: matchedKw,
+        });
+        if (excerpts.length >= 5) break;
+      }
+    }
+
     return {
       currentCount,
       prevCount,
       density,
       solvedCount,
       densityChange,
+      excerpts,
     };
   }
 
   // ============================
   // Module 4: Keywords
   // ============================
-  function analyzeKeywords(current, prev) {
-    const currentFreq = buildWordFrequency(current);
-    const prevFreq = buildWordFrequency(prev);
+  function analyzeKeywords(current, prev, whitelist) {
+    const wl = Array.isArray(whitelist) ? whitelist : [];
+    const currentFreq = buildWordFrequency(current, wl);
+    const prevFreq = buildWordFrequency(prev, wl);
 
-    // Top 30
-    const sorted = Object.entries(currentFreq)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 30);
+    // Separate whitelist and non-whitelist entries
+    const wlSet = new Set(wl.map((w) => w.toLowerCase()));
+    const allEntries = Object.entries(currentFreq).sort((a, b) => b[1] - a[1]);
 
-    return sorted.map(([word, freq], i) => {
+    // Whitelist words first (sorted by freq), then top remaining up to 30 total
+    const wlEntries = allEntries.filter(([w]) => wlSet.has(w.toLowerCase()));
+    const otherEntries = allEntries.filter(
+      ([w]) => !wlSet.has(w.toLowerCase()),
+    );
+    const combined = [
+      ...wlEntries,
+      ...otherEntries.slice(0, 30 - wlEntries.length),
+    ];
+
+    return combined.map(([word, freq], i) => {
       const prevF = prevFreq[word] || 0;
       const change =
         prevF > 0 ? ((freq - prevF) / prevF) * 100 : freq > 0 ? Infinity : 0;
-      return { rank: i + 1, word, freq, prevFreq: prevF, change };
+      return {
+        rank: i + 1,
+        word,
+        freq,
+        prevFreq: prevF,
+        change,
+        isWhitelist: wlSet.has(word.toLowerCase()),
+      };
     });
   }
 
-  function buildWordFrequency(memos) {
+  function buildWordFrequency(memos, whitelist) {
+    const wl = Array.isArray(whitelist) ? whitelist : [];
     const freq = {};
     memos.forEach((m) => {
       const text = m.cleanText;
-      // Simple segmentation: split by punctuation and spaces, then extract 2-4 char chunks
+      // First: count whitelist words via exact match
+      wl.forEach((w) => {
+        if (!w || w.length < 1) return;
+        const lowerText = text.toLowerCase();
+        const lowerW = w.toLowerCase();
+        let idx = 0;
+        while ((idx = lowerText.indexOf(lowerW, idx)) !== -1) {
+          freq[w] = (freq[w] || 0) + 1;
+          idx += lowerW.length;
+        }
+      });
+      // Then: standard segmentation for non-whitelist words
       const segments = simpleSegment(text);
       segments.forEach((w) => {
         if (w.length >= 2 && !STOP_WORDS.has(w)) {
@@ -665,7 +716,8 @@ const FlomoAnalyzer = (() => {
     const currentTotal = current.length || 1;
     const prevTotal = prev.length || 1;
 
-    const anomalies = [];
+    // --- Surge anomalies (existing logic) ---
+    const surges = [];
 
     Object.entries(currentMap).forEach(([tag, data]) => {
       if (data.count < 5) return; // Threshold
@@ -684,7 +736,7 @@ const FlomoAnalyzer = (() => {
         (growthRate >= 300 && data.count >= 5);
 
       if (isAnomaly) {
-        anomalies.push({
+        surges.push({
           tag,
           currentWeight: curWeight.toFixed(1),
           prevWeight: prevWeight.toFixed(1),
@@ -694,7 +746,25 @@ const FlomoAnalyzer = (() => {
       }
     });
 
-    return anomalies;
+    // --- Disappeared anomalies (prev Top5 not in current) ---
+    const disappeared = [];
+    const prevSorted = Object.entries(prevMap)
+      .sort((a, b) => b[1].count - a[1].count)
+      .slice(0, 5);
+
+    prevSorted.forEach(([tag, data]) => {
+      if (!currentMap[tag] || currentMap[tag].count === 0) {
+        const prevWeight = (data.count / prevTotal) * 100;
+        disappeared.push({
+          tag,
+          prevWeight: prevWeight.toFixed(1),
+          prevCount: data.count,
+          lastSeen: data.lastSeen,
+        });
+      }
+    });
+
+    return { surges, disappeared };
   }
 
   // ============================
