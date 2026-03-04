@@ -55,6 +55,7 @@
   async function init() {
     initDropzone();
     initNavigation();
+    initKeyboardShortcuts();
     initViewTabs();
     initMacroNav();
     initHistoryActions();
@@ -218,22 +219,67 @@
     // Months are sorted newest -> oldest, so:
     // prev (left) should move to an older month (index + 1)
     // next (right) should move to a newer month (index - 1)
-    prevMonthBtn.addEventListener("click", () => navigateMonth(1));
-    nextMonthBtn.addEventListener("click", () => navigateMonth(-1));
+    prevMonthBtn.addEventListener("click", () =>
+      navigateMonth(1, { preserveScroll: true }),
+    );
+    nextMonthBtn.addEventListener("click", () =>
+      navigateMonth(-1, { preserveScroll: true }),
+    );
   }
 
-  function navigateMonth(delta) {
-    if (!parsedData) return;
+  function initKeyboardShortcuts() {
+    document.addEventListener("keydown", handleKeyboardRangeNavigation);
+  }
+
+  function handleKeyboardRangeNavigation(e) {
+    if (!isDashboardVisible()) return;
+    if (e.isComposing || e.defaultPrevented) return;
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (isEditableTarget(e.target)) return;
+
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+
+    const delta = e.key === "ArrowLeft" ? 1 : -1;
+    const moved =
+      currentViewMode === "month"
+        ? navigateMonth(delta, { preserveScroll: true })
+        : navigateMacro(delta, { preserveScroll: true });
+
+    if (moved) e.preventDefault();
+  }
+
+  function isDashboardVisible() {
+    return !dashboard.classList.contains("hidden");
+  }
+
+  function isEditableTarget(target) {
+    if (!(target instanceof Element)) return false;
+    if (
+      target.closest(
+        "input, textarea, select, [contenteditable]:not([contenteditable='false'])",
+      )
+    ) {
+      return true;
+    }
+    return !!target.closest("[role='textbox'], [role='searchbox']");
+  }
+
+  function navigateMonth(delta, options = {}) {
+    if (!parsedData) return false;
     const newIndex = currentMonthIndex + delta;
-    if (newIndex < 0 || newIndex >= parsedData.months.length) return;
+    if (newIndex < 0 || newIndex >= parsedData.months.length) return false;
     currentMonthIndex = newIndex;
-    renderCurrentMonth();
+    renderCurrentMonth(options);
+    return true;
   }
 
-  function renderCurrentMonth() {
+  function renderCurrentMonth(options = {}) {
     if (!parsedData || !parsedData.months || parsedData.months.length === 0) {
       return;
     }
+    const preserveScroll = options.preserveScroll === true;
+    const prevScrollX = window.scrollX;
+    const prevScrollY = window.scrollY;
 
     const month = parsedData.months[currentMonthIndex];
     if (!month) return;
@@ -257,7 +303,12 @@
     // Render
     FlomoDashboard.render(results);
 
-    // Scroll to top
+    if (preserveScroll) {
+      window.scrollTo(prevScrollX, prevScrollY);
+      return;
+    }
+
+    // Keep opening behavior from landing page unchanged.
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -387,10 +438,14 @@
     const nextRangeBtn = document.getElementById("nextRange");
 
     if (prevRangeBtn) {
-      prevRangeBtn.addEventListener("click", () => navigateMacro(1));
+      prevRangeBtn.addEventListener("click", () =>
+        navigateMacro(1, { preserveScroll: true }),
+      );
     }
     if (nextRangeBtn) {
-      nextRangeBtn.addEventListener("click", () => navigateMacro(-1));
+      nextRangeBtn.addEventListener("click", () =>
+        navigateMacro(-1, { preserveScroll: true }),
+      );
     }
   }
 
@@ -410,19 +465,23 @@
     }
   }
 
-  function navigateMacro(delta) {
+  function navigateMacro(delta, options = {}) {
     const newIndex = currentMacroIndex + delta;
-    if (newIndex < 0 || newIndex >= macroRanges.length) return;
+    if (newIndex < 0 || newIndex >= macroRanges.length) return false;
     currentMacroIndex = newIndex;
-    renderCurrentMacro();
+    renderCurrentMacro(options);
+    return true;
   }
 
-  function renderCurrentMacro() {
+  function renderCurrentMacro(options = {}) {
     if (!macroRanges || macroRanges.length === 0 || !combinedData) {
       const rangeLabel = document.getElementById("currentRange");
       if (rangeLabel) rangeLabel.textContent = "暂无数据";
       return;
     }
+    const preserveScroll = options.preserveScroll === true;
+    const prevScrollX = window.scrollX;
+    const prevScrollY = window.scrollY;
 
     const rangeKey = macroRanges[currentMacroIndex];
     if (!rangeKey) return;
@@ -459,6 +518,11 @@
     );
     currentMacroResults = results;
     FlomoMacroDashboard.render(results);
+
+    if (preserveScroll) {
+      window.scrollTo(prevScrollX, prevScrollY);
+      return;
+    }
 
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
