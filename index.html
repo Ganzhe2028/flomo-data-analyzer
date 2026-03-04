@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Flomo 复盘仪表盘</title>
+    <meta
+      name="description"
+      content="基于 Flomo 导出数据的认知结构可视化月度复盘系统"
+    />
+    <link rel="stylesheet" href="index.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Noto+Sans+SC:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <!-- Landing / Upload Screen -->
+    <div id="landing" class="landing">
+      <div class="landing-inner">
+        <div class="landing-logo">
+          <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
+            <rect width="48" height="48" rx="12" fill="url(#logo-grad)" />
+            <path
+              d="M14 16h20v2H14z M14 22h16v2H14z M14 28h12v2H14z"
+              fill="rgba(255,255,255,0.9)"
+            />
+            <defs>
+              <linearGradient id="logo-grad" x1="0" y1="0" x2="48" y2="48">
+                <stop stop-color="#6366f1" />
+                <stop offset="1" stop-color="#8b5cf6" />
+              </linearGradient>
+            </defs>
+          </svg>
+          <h1>Flomo 月度复盘</h1>
+          <p class="landing-subtitle">认知结构可视化系统 · V3</p>
+        </div>
+        <div id="dropzone" class="dropzone">
+          <div class="dropzone-icon">
+            <svg
+              width="64"
+              height="64"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+          </div>
+          <p class="dropzone-text">拖拽 Flomo 导出的 HTML 文件到此处</p>
+          <p class="dropzone-hint">支持一次选择多个文件</p>
+          <input
+            type="file"
+            id="fileInput"
+            accept=".html,.htm"
+            multiple
+            hidden
+          />
+        </div>
+        <div class="landing-actions">
+          <button id="openLatestBtn" class="landing-btn">打开最近月份</button>
+          <button id="clearStorageBtn" class="landing-btn landing-btn--ghost">
+            清空本地数据库
+          </button>
+        </div>
+        <section class="history-panel">
+          <div class="history-header">
+            <h2>历史时间线</h2>
+            <p id="historySummary" class="history-summary">暂无历史数据</p>
+          </div>
+          <div id="monthTimeline" class="timeline-list"></div>
+          <div class="upload-history-wrap">
+            <h3>上传记录</h3>
+            <div id="uploadHistory" class="upload-history-list"></div>
+          </div>
+        </section>
+        <div class="landing-footer">
+          <p>仅在浏览器本地解析 · 数据不会上传</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dashboard Screen -->
+    <div id="dashboard" class="dashboard hidden">
+      <!-- Header -->
+      <header class="dash-header">
+        <div class="dash-header-left">
+          <button id="backBtn" class="btn-icon" title="返回">
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <polyline points="15 18 9 12 15 6" />
+            </svg>
+          </button>
+          <h1 class="dash-title">复盘仪表盘</h1>
+        </div>
+        <div class="dash-header-right">
+          <div class="month-selector">
+            <button id="prevMonth" class="btn-icon btn-sm">
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <polyline points="15 18 9 12 15 6" />
+              </svg>
+            </button>
+            <span id="currentMonth" class="month-label">2025-01</span>
+            <button id="nextMonth" class="btn-icon btn-sm">
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <polyline points="9 6 15 12 9 18" />
+              </svg>
+            </button>
+          </div>
+          <div class="export-toolbar">
+            <button id="exportJsonBtn" class="export-btn">导出 JSON</button>
+            <button id="exportHtmlBtn" class="export-btn">导出 HTML</button>
+            <button id="exportPdfBtn" class="export-btn">导出 PDF</button>
+            <button id="exportPngBtn" class="export-btn">导出 PNG</button>
+          </div>
+          <span id="userInfo" class="user-info"></span>
+        </div>
+      </header>
+
+      <!-- View Mode Tabs -->
+      <div class="view-tabs">
+        <button class="view-tab active" data-view="month">月度</button>
+        <button class="view-tab" data-view="quarter">季度</button>
+        <button class="view-tab" data-view="half">半年</button>
+        <button class="view-tab" data-view="year">年度</button>
+      </div>
+
+      <!-- Monthly Dashboard Wrapper -->
+      <div id="monthlyDashContent">
+        <!-- Module 1: Core Metrics -->
+        <section class="module" id="mod-core">
+          <h2 class="module-title">
+            <span class="module-num">一</span>本月核心指标总览
+          </h2>
+          <div id="coreMetrics" class="metrics-grid"></div>
+        </section>
+
+        <!-- Module 2: Topic Table -->
+        <section class="module" id="mod-topics">
+          <h2 class="module-title">
+            <span class="module-num">二</span>高频主题数据表
+          </h2>
+          <div class="table-wrap">
+            <table id="topicTable" class="data-table">
+              <thead>
+                <tr>
+                  <th>主题</th>
+                  <th>本月权重</th>
+                  <th>上月权重</th>
+                  <th>去年同期</th>
+                  <th>环比</th>
+                  <th>同比</th>
+                  <th>出现次数</th>
+                  <th>首次出现</th>
+                  <th>最近出现</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Module 3: Growth Signals -->
+        <section class="module" id="mod-growth">
+          <h2 class="module-title">
+            <span class="module-num">三</span>成长信号统计表
+          </h2>
+          <div id="growthMetrics" class="metrics-grid metrics-grid--sm"></div>
+        </section>
+
+        <!-- Module 4: Keywords -->
+        <section class="module" id="mod-keywords">
+          <h2 class="module-title">
+            <span class="module-num">四</span>全域关键词频率表
+          </h2>
+          <div class="table-wrap">
+            <table id="keywordTable" class="data-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>关键词</th>
+                  <th>词频</th>
+                  <th>上月词频</th>
+                  <th>变化率</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Module 5: Todo -->
+        <section class="module" id="mod-todo">
+          <h2 class="module-title">
+            <span class="module-num">五</span>Todo 统计面板
+          </h2>
+          <div id="todoMetrics" class="metrics-grid metrics-grid--sm"></div>
+        </section>
+
+        <!-- Module 6: Attention Structure -->
+        <section class="module" id="mod-attention">
+          <h2 class="module-title">
+            <span class="module-num">六</span>注意力结构数据
+          </h2>
+          <div
+            id="attentionMetrics"
+            class="metrics-grid metrics-grid--sm"
+          ></div>
+        </section>
+
+        <!-- Module 7: Action vs Thinking -->
+        <section class="module" id="mod-action">
+          <h2 class="module-title">
+            <span class="module-num">七</span>行动与思考比例
+          </h2>
+          <div id="actionMetrics" class="metrics-grid metrics-grid--sm"></div>
+          <div id="actionBar" class="ratio-bar-wrap"></div>
+        </section>
+
+        <!-- Module 8: Time Structure -->
+        <section class="module" id="mod-time">
+          <h2 class="module-title">
+            <span class="module-num">八</span>时间结构分析
+          </h2>
+          <div class="time-charts">
+            <div class="chart-card">
+              <h3>时间段分布</h3>
+              <div id="timePeriodChart" class="bar-chart"></div>
+            </div>
+            <div class="chart-card">
+              <h3>星期分布</h3>
+              <div id="weekdayChart" class="bar-chart"></div>
+            </div>
+          </div>
+          <div class="chart-card" style="margin-top: var(--sp-4)">
+            <h3>高峰记录日 Top5</h3>
+            <div id="topDays" class="top-days"></div>
+          </div>
+        </section>
+
+        <!-- Module 9: Continuity -->
+        <section class="module" id="mod-continuity">
+          <h2 class="module-title">
+            <span class="module-num">九</span>连续性指标
+          </h2>
+          <div
+            id="continuityMetrics"
+            class="metrics-grid metrics-grid--sm"
+          ></div>
+        </section>
+
+        <!-- Module 10: Anomaly Detection -->
+        <section class="module" id="mod-anomaly">
+          <h2 class="module-title">
+            <span class="module-num">十</span>异常检测
+          </h2>
+          <div id="anomalyContent"></div>
+        </section>
+      </div>
+      <!-- end monthlyDashContent -->
+
+      <!-- ================================ -->
+      <!-- Macro Dashboard (Quarter/Half/Year) -->
+      <!-- ================================ -->
+      <div id="macroDashContent" class="hidden">
+        <!-- Macro Range Navigator -->
+        <div class="macro-nav">
+          <button id="prevRange" class="btn-icon btn-sm">
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <polyline points="15 18 9 12 15 6" />
+            </svg>
+          </button>
+          <span id="currentRange" class="range-label">2025 年 Q1</span>
+          <button id="nextRange" class="btn-icon btn-sm">
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <polyline points="9 6 15 12 9 18" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- Macro Module 1: Core -->
+        <section class="module" id="mod-macro-core">
+          <h2 class="module-title">
+            <span class="module-num">一</span>核心指标总览（含环比）
+          </h2>
+          <div id="macroCore" class="metrics-grid"></div>
+        </section>
+
+        <!-- Macro Module: Monthly Trend -->
+        <section class="module" id="mod-macro-trend">
+          <h2 class="module-title">
+            <span class="module-num">二</span>月度趋势（区间内各月）
+          </h2>
+          <div class="chart-card">
+            <h3>各月 MEMO 数</h3>
+            <div id="macroMonthlyTrend" class="bar-chart"></div>
+          </div>
+        </section>
+
+        <!-- Macro Module 2: Topics -->
+        <section class="module" id="mod-macro-topics">
+          <h2 class="module-title">
+            <span class="module-num">三</span>高频主题排行
+          </h2>
+          <div class="table-wrap">
+            <table id="macroTopicTable" class="data-table">
+              <thead>
+                <tr>
+                  <th>主题</th>
+                  <th>本期权重</th>
+                  <th id="macroTopicPrevHeader">上期权重</th>
+                  <th>环比</th>
+                  <th>出现次数</th>
+                  <th>首次出现</th>
+                  <th>最近出现</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Macro Module 3: Growth -->
+        <section class="module" id="mod-macro-growth">
+          <h2 class="module-title">
+            <span class="module-num">四</span>成长信号
+          </h2>
+          <div id="macroGrowth" class="metrics-grid metrics-grid--sm"></div>
+        </section>
+
+        <!-- Macro Module 4: Keywords -->
+        <section class="module" id="mod-macro-keywords">
+          <h2 class="module-title">
+            <span class="module-num">五</span>关键词频率表
+          </h2>
+          <div class="table-wrap">
+            <table id="macroKeywordTable" class="data-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>关键词</th>
+                  <th>词频</th>
+                  <th>上期词频</th>
+                  <th>变化率</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Macro Module 5: Action -->
+        <section class="module" id="mod-macro-action">
+          <h2 class="module-title">
+            <span class="module-num">六</span>行动与思考比例
+          </h2>
+          <div id="macroAction" class="metrics-grid metrics-grid--sm"></div>
+          <div id="macroActionBar" class="ratio-bar-wrap"></div>
+        </section>
+
+        <!-- Macro Module 6: Time -->
+        <section class="module" id="mod-macro-time">
+          <h2 class="module-title">
+            <span class="module-num">七</span>时间结构分析
+          </h2>
+          <div class="time-charts">
+            <div class="chart-card">
+              <h3>时间段分布</h3>
+              <div id="macroTimePeriod" class="bar-chart"></div>
+            </div>
+            <div class="chart-card">
+              <h3>星期分布</h3>
+              <div id="macroWeekday" class="bar-chart"></div>
+            </div>
+          </div>
+          <div class="chart-card" style="margin-top: var(--sp-4)">
+            <h3>高峰记录日 Top5</h3>
+            <div id="macroTopDays" class="top-days"></div>
+          </div>
+        </section>
+
+        <!-- Macro Module 7: Continuity -->
+        <section class="module" id="mod-macro-continuity">
+          <h2 class="module-title">
+            <span class="module-num">八</span>连续性指标
+          </h2>
+          <div id="macroContinuity" class="metrics-grid metrics-grid--sm"></div>
+        </section>
+      </div>
+      <!-- end macroDashContent -->
+
+      <footer class="dash-footer">
+        <p>Flomo 复盘系统 V3 · 多维时间视角 · 数据仅在本地处理</p>
+      </footer>
+    </div>
+
+    <script src="parser.js"></script>
+    <script src="analyzer.js"></script>
+    <script src="dashboard.js"></script>
+    <script src="macro-analyzer.js"></script>
+    <script src="macro-dashboard.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
