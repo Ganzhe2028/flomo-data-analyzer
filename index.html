@@ -361,9 +361,15 @@
           <h2 class="module-title">
             <span class="module-num">二</span>月度趋势（区间内各月）
           </h2>
-          <div class="chart-card">
-            <h3>各月 MEMO 数</h3>
-            <div id="macroMonthlyTrend" class="bar-chart"></div>
+          <div class="trend-grid">
+            <div class="chart-card">
+              <h3>各月 MEMO 数</h3>
+              <div id="macroMonthlyTrend" class="line-chart"></div>
+            </div>
+            <div class="chart-card">
+              <h3>平均每条字数（质量密度）</h3>
+              <div id="macroAvgCharsTrend" class="line-chart"></div>
+            </div>
           </div>
         </section>
 
@@ -455,6 +461,77 @@
             <span class="module-num">八</span>连续性指标
           </h2>
           <div id="macroContinuity" class="metrics-grid metrics-grid--sm"></div>
+        </section>
+
+        <!-- Macro Module 9: Tag Co-occurrence -->
+        <section class="module" id="mod-macro-cooccurrence">
+          <h2 class="module-title">
+            <span class="module-num">九</span>标签共现关系
+          </h2>
+          <div class="time-charts">
+            <div class="chart-card">
+              <h3>共现热力矩阵（Top8 标签）</h3>
+              <div id="macroTagCoMatrix"></div>
+            </div>
+            <div class="chart-card">
+              <h3>Top10 共现标签对</h3>
+              <div id="macroTagCoList" class="co-pair-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Macro Module 10: Exploration vs Deepening -->
+        <section class="module" id="mod-macro-exploration">
+          <h2 class="module-title">
+            <span class="module-num">十</span>新话题探索 vs 旧话题深耕
+          </h2>
+          <div id="macroExploration" class="metrics-grid metrics-grid--sm"></div>
+          <div id="macroExplorationBar" class="ratio-bar-wrap"></div>
+          <div class="time-charts" style="margin-top: var(--sp-4)">
+            <div class="chart-card">
+              <h3>探索占比趋势（按月）</h3>
+              <div
+                id="macroExplorationTrend"
+                class="line-chart"
+              ></div>
+            </div>
+            <div class="chart-card">
+              <h3>本期新标签</h3>
+              <div id="macroNewTags" class="tag-chip-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Macro Module 11: Multimedia Pattern -->
+        <section class="module" id="mod-macro-media">
+          <h2 class="module-title">
+            <span class="module-num">十一</span>多媒体使用模式
+          </h2>
+          <div id="macroMediaMetrics" class="metrics-grid metrics-grid--sm"></div>
+          <div class="time-charts" style="margin-top: var(--sp-4)">
+            <div class="chart-card">
+              <h3>多媒体 MEMO 占比趋势</h3>
+              <div id="macroMediaTrend" class="line-chart"></div>
+            </div>
+            <div class="chart-card">
+              <h3>音频 / 图片 / 视频 vs 纯文字（按月）</h3>
+              <div class="table-wrap table-wrap--compact">
+                <table id="macroMediaTable" class="data-table">
+                  <thead>
+                    <tr>
+                      <th>月份</th>
+                      <th>音频</th>
+                      <th>图片</th>
+                      <th>视频</th>
+                      <th>多媒体</th>
+                      <th>纯文字</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
         </section>
       </div>
       <!-- end macroDashContent -->

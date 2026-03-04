@@ -293,8 +293,16 @@ const FlomoMacroAnalyzer = (() => {
       growth: analyzeGrowth(currentMemos, prevMemos),
       keywords: analyzeKeywords(currentMemos, prevMemos),
       action: analyzeAction(currentMemos),
-      time: analyzeTime(currentMemos),
+      time: analyzeTime(currentMemos, currentMonths),
       continuity: analyzeContinuity(currentMemos, currentMonths),
+      tagCooccurrence: analyzeTagCooccurrence(currentMemos),
+      exploration: analyzeExploration(
+        currentMemos,
+        prevMemos,
+        currentMonths,
+        allMemos,
+      ),
+      multimedia: analyzeMultimedia(currentMemos, currentMonths),
     };
   }
 
@@ -387,6 +395,9 @@ const FlomoMacroAnalyzer = (() => {
     const prevTotalMemos = prev.length;
     const prevTotalChars = prev.reduce((s, m) => s + m.charCount, 0);
     const prevActiveDays = new Set(prev.map((m) => m.dateStr)).size;
+    const avgCharsPerMemo = totalMemos > 0 ? totalChars / totalMemos : 0;
+    const prevAvgCharsPerMemo =
+      prevTotalMemos > 0 ? prevTotalChars / prevTotalMemos : 0;
 
     const memoChange =
       prevTotalMemos > 0
@@ -400,20 +411,30 @@ const FlomoMacroAnalyzer = (() => {
       prevActiveDays > 0
         ? (((activeDays - prevActiveDays) / prevActiveDays) * 100).toFixed(0)
         : 0;
+    const avgCharsChange =
+      prevAvgCharsPerMemo > 0
+        ? (
+            ((avgCharsPerMemo - prevAvgCharsPerMemo) / prevAvgCharsPerMemo) *
+            100
+          ).toFixed(0)
+        : 0;
 
     return {
       totalMemos,
       totalChars,
       audioCount,
       imageVideoCount: imageCount + videoCount,
+      avgCharsPerMemo,
       activeDays,
       avgPerDay,
       totalDaysInRange,
       prevTotalMemos,
       prevTotalChars,
+      prevAvgCharsPerMemo,
       prevActiveDays,
       memoChange,
       charChange,
+      avgCharsChange,
       dayChange,
     };
   }
@@ -579,7 +600,7 @@ const FlomoMacroAnalyzer = (() => {
   // ============================
   // Module 6: Time Structure
   // ============================
-  function analyzeTime(memos) {
+  function analyzeTime(memos, months = []) {
     const periods = {
       "早 (6-12)": 0,
       "午 (12-18)": 0,
@@ -619,11 +640,22 @@ const FlomoMacroAnalyzer = (() => {
 
     // Monthly trend line (memo count per month within this range)
     const monthlyTrend = {};
+    const monthlyCharTotal = {};
     memos.forEach((m) => {
       monthlyTrend[m.month] = (monthlyTrend[m.month] || 0) + 1;
+      monthlyCharTotal[m.month] = (monthlyCharTotal[m.month] || 0) + m.charCount;
     });
 
-    return { periods, weekdays, topDays, monthlyTrend };
+    const monthlyAvgCharsTrend = {};
+    const monthOrder = months.length > 0 ? months : Object.keys(monthlyTrend).sort();
+    monthOrder.forEach((month) => {
+      const memoCount = monthlyTrend[month] || 0;
+      const charTotal = monthlyCharTotal[month] || 0;
+      monthlyAvgCharsTrend[month] =
+        memoCount > 0 ? Number((charTotal / memoCount).toFixed(1)) : 0;
+    });
+
+    return { periods, weekdays, topDays, monthlyTrend, monthlyAvgCharsTrend };
   }
 
   // ============================
@@ -672,6 +704,253 @@ const FlomoMacroAnalyzer = (() => {
   }
 
   // ============================
+  // Module 8: Tag Co-occurrence
+  // ============================
+  function analyzeTagCooccurrence(memos) {
+    const tagFreq = {};
+    const pairMap = {};
+
+    memos.forEach((m) => {
+      const tags = [...new Set((m.tags || []).filter(Boolean))];
+      tags.forEach((tag) => {
+        tagFreq[tag] = (tagFreq[tag] || 0) + 1;
+      });
+
+      for (let i = 0; i < tags.length; i++) {
+        for (let j = i + 1; j < tags.length; j++) {
+          const a = tags[i];
+          const b = tags[j];
+          const key = a < b ? `${a}\u0000${b}` : `${b}\u0000${a}`;
+          pairMap[key] = (pairMap[key] || 0) + 1;
+        }
+      }
+    });
+
+    const topPairs = Object.entries(pairMap)
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 10)
+      .map(([key, count]) => {
+        const [tagA, tagB] = key.split("\u0000");
+        return { tagA, tagB, count };
+      });
+
+    const tags = Object.entries(tagFreq)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 8)
+      .map(([tag]) => tag);
+    const idxMap = {};
+    tags.forEach((tag, i) => {
+      idxMap[tag] = i;
+    });
+    const values = Array.from({ length: tags.length }, () =>
+      Array(tags.length).fill(0),
+    );
+
+    Object.entries(pairMap).forEach(([key, count]) => {
+      const [a, b] = key.split("\u0000");
+      const i = idxMap[a];
+      const j = idxMap[b];
+      if (i === undefined || j === undefined) return;
+      values[i][j] = count;
+      values[j][i] = count;
+    });
+
+    const maxCell = values.reduce((acc, row, i) => {
+      return row.reduce((max, val, j) => {
+        if (i === j) return max;
+        return Math.max(max, val);
+      }, acc);
+    }, 0);
+
+    return {
+      topPairs,
+      matrix: {
+        tags,
+        values,
+        maxCell,
+      },
+    };
+  }
+
+  // ============================
+  // Module 9: Exploration vs Deepening
+  // ============================
+  function analyzeExploration(current, prev, months, allMemos) {
+    const currentTagSet = collectTagSet(current);
+    const prevTagSet = collectTagSet(prev);
+
+    const newTags = Array.from(currentTagSet).filter((tag) => !prevTagSet.has(tag));
+    const oldTags = Array.from(currentTagSet).filter((tag) => prevTagSet.has(tag));
+
+    let totalMentions = 0;
+    let newMentions = 0;
+    let oldMentions = 0;
+
+    current.forEach((m) => {
+      const tags = [...new Set((m.tags || []).filter(Boolean))];
+      tags.forEach((tag) => {
+        totalMentions++;
+        if (prevTagSet.has(tag)) oldMentions++;
+        else newMentions++;
+      });
+    });
+
+    const explorationRatio =
+      currentTagSet.size > 0 ? (newTags.length / currentTagSet.size) * 100 : 0;
+    const deepeningRatio =
+      currentTagSet.size > 0 ? (oldTags.length / currentTagSet.size) * 100 : 0;
+    const newMentionRatio =
+      totalMentions > 0 ? (newMentions / totalMentions) * 100 : 0;
+    const oldMentionRatio =
+      totalMentions > 0 ? (oldMentions / totalMentions) * 100 : 0;
+    const phase =
+      explorationRatio >= 50 ? "探索期" : explorationRatio >= 25 ? "均衡期" : "深耕期";
+
+    const monthlyExplorationRatio = {};
+    const orderedMonths = [...months].sort();
+    const monthMap = {};
+    allMemos.forEach((m) => {
+      if (!monthMap[m.month]) monthMap[m.month] = [];
+      monthMap[m.month].push(m);
+    });
+
+    const seenTags = new Set();
+    if (orderedMonths.length > 0) {
+      Object.keys(monthMap)
+        .sort()
+        .forEach((month) => {
+          if (month >= orderedMonths[0]) return;
+          monthMap[month].forEach((m) => {
+            (m.tags || []).forEach((tag) => {
+              if (tag) seenTags.add(tag);
+            });
+          });
+        });
+    }
+
+    orderedMonths.forEach((month) => {
+      const monthTagSet = new Set();
+      (monthMap[month] || []).forEach((m) => {
+        (m.tags || []).forEach((tag) => {
+          if (tag) monthTagSet.add(tag);
+        });
+      });
+
+      let monthNewCount = 0;
+      monthTagSet.forEach((tag) => {
+        if (!seenTags.has(tag)) monthNewCount++;
+      });
+
+      const ratio =
+        monthTagSet.size > 0 ? (monthNewCount / monthTagSet.size) * 100 : 0;
+      monthlyExplorationRatio[month] = Number(ratio.toFixed(1));
+
+      monthTagSet.forEach((tag) => seenTags.add(tag));
+    });
+
+    return {
+      uniqueTags: currentTagSet.size,
+      newTagCount: newTags.length,
+      oldTagCount: oldTags.length,
+      explorationRatio: Number(explorationRatio.toFixed(1)),
+      deepeningRatio: Number(deepeningRatio.toFixed(1)),
+      newMentionRatio: Number(newMentionRatio.toFixed(1)),
+      oldMentionRatio: Number(oldMentionRatio.toFixed(1)),
+      phase,
+      newTags: newTags.slice(0, 30),
+      monthlyExplorationRatio,
+    };
+  }
+
+  // ============================
+  // Module 10: Multimedia Pattern
+  // ============================
+  function analyzeMultimedia(memos, months) {
+    const monthStats = {};
+    months.forEach((month) => {
+      monthStats[month] = {
+        total: 0,
+        audio: 0,
+        image: 0,
+        video: 0,
+        multimedia: 0,
+        textOnly: 0,
+      };
+    });
+
+    memos.forEach((m) => {
+      if (!monthStats[m.month]) {
+        monthStats[m.month] = {
+          total: 0,
+          audio: 0,
+          image: 0,
+          video: 0,
+          multimedia: 0,
+          textOnly: 0,
+        };
+      }
+      const stats = monthStats[m.month];
+      const hasAudio = m.audioCount > 0;
+      const hasImage = m.imageCount > 0;
+      const hasVideo = m.videoCount > 0;
+      const hasMedia = hasAudio || hasImage || hasVideo;
+
+      stats.total++;
+      if (hasAudio) stats.audio++;
+      if (hasImage) stats.image++;
+      if (hasVideo) stats.video++;
+      if (hasMedia) stats.multimedia++;
+      else stats.textOnly++;
+    });
+
+    const monthlyMultimediaPct = {};
+    const monthlyRows = months.map((month) => {
+      const s = monthStats[month] || {
+        total: 0,
+        audio: 0,
+        image: 0,
+        video: 0,
+        multimedia: 0,
+        textOnly: 0,
+      };
+      const base = s.total > 0 ? s.total : 1;
+      const row = {
+        month,
+        total: s.total,
+        audioPct: Number(((s.audio / base) * 100).toFixed(1)),
+        imagePct: Number(((s.image / base) * 100).toFixed(1)),
+        videoPct: Number(((s.video / base) * 100).toFixed(1)),
+        multimediaPct: Number(((s.multimedia / base) * 100).toFixed(1)),
+        textOnlyPct: Number(((s.textOnly / base) * 100).toFixed(1)),
+      };
+      monthlyMultimediaPct[month] = row.multimediaPct;
+      return row;
+    });
+
+    const total = memos.length > 0 ? memos.length : 1;
+    const audioTotal = memos.filter((m) => m.audioCount > 0).length;
+    const imageTotal = memos.filter((m) => m.imageCount > 0).length;
+    const videoTotal = memos.filter((m) => m.videoCount > 0).length;
+    const multimediaTotal = memos.filter(
+      (m) => m.audioCount > 0 || m.imageCount > 0 || m.videoCount > 0,
+    ).length;
+    const textOnlyTotal = memos.length - multimediaTotal;
+
+    return {
+      overall: {
+        total: memos.length,
+        multimediaPct: Number(((multimediaTotal / total) * 100).toFixed(1)),
+        textOnlyPct: Number(((textOnlyTotal / total) * 100).toFixed(1)),
+        audioPct: Number(((audioTotal / total) * 100).toFixed(1)),
+        imagePct: Number(((imageTotal / total) * 100).toFixed(1)),
+        videoPct: Number(((videoTotal / total) * 100).toFixed(1)),
+      },
+      monthlyMultimediaPct,
+      monthlyRows,
+    };
+  }
+
+  // ============================
   // Helpers
   // ============================
   function countKeywordMemos(memos, keywords) {
@@ -683,6 +962,16 @@ const FlomoMacroAnalyzer = (() => {
       }
     });
     return count;
+  }
+
+  function collectTagSet(memos) {
+    const set = new Set();
+    memos.forEach((m) => {
+      (m.tags || []).forEach((tag) => {
+        if (tag) set.add(tag);
+      });
+    });
+    return set;
   }
 
   return {
